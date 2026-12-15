@@ -24,6 +24,12 @@ export function createTestDataSource(
 }
 
 export async function cleanAllTables(dataSource: DataSource): Promise<void> {
+  const videos = await dataSource.query<{ name: string | null }[]>(
+    `SELECT to_regclass('public.videos') AS name`,
+  );
+  if (videos[0]?.name) {
+    await dataSource.query('DELETE FROM "videos"');
+  }
   await dataSource.query('DELETE FROM "refresh_tokens"');
   await dataSource.query('DELETE FROM "verification_tokens"');
   await dataSource.query('DELETE FROM "channels"');

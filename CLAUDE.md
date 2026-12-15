@@ -12,7 +12,7 @@ This is a monorepo with two main areas:
 
 - `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` (Next.js) — auth screens from Phase 02. Video UI is not part of Phase 03.
 
 ## Architecture (C4 Container Diagram)
 
@@ -23,7 +23,7 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
 - **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Message Queue** (BullMQ on Redis) → video processing job queue
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking
@@ -105,3 +105,9 @@ Skip documentation lookup only for trivial operations such as:
 
 If a library is involved and there is uncertainty, documentation lookup is mandatory.
 If the documentation returned does not match the installed version, flag the discrepancy before proceeding.
+
+## Videos (Phase 03)
+
+The backend module, queue, worker, and storage are described in `nestjs-project/CLAUDE.md` under **Videos**. The decisions are in `docs/decisions/technical-decisions-phase-03-videos.md` and the phase folder is `docs/phases/phase-03-videos/`.
+
+Object storage in local Compose is `pgsty/silo` (S3 API, service name `minio`) because the official `minio/minio` and `quay.io/minio/minio` images are not anonymously pullable. The AWS SDK client and bucket layout are unchanged.

@@ -33,7 +33,11 @@ docker compose exec nestjs-api npm run start:dev
 
 Services:
 - `nestjs-api` — NestJS API, port `3000`
+- `worker` — BullMQ consumer, FFmpeg metadata and thumbnail
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `redis` — Redis 7, port `6379`, host name `redis`
+- `minio` — S3-compatible storage (`pgsty/silo`), API port `9000`, console `9001`, host name `minio`
+- `mailpit` — SMTP capture, ports `1025` and `8025`
 
 All verification and teardown commands run on the **host machine**:
 
@@ -148,6 +152,19 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 
 - Each domain feature gets its own module (e.g., `UsersModule`, `VideosModule`) registered in `AppModule`
 - Controllers handle HTTP routing; Services hold business logic; both are scoped to their module
+
+## Videos
+
+Phase 03 adds `VideosModule` (`src/videos/`) and a separate worker (`src/worker.ts`).
+
+- `POST /videos` creates a `draft` owned by the caller's channel and returns presigned multipart PUT URLs. The file is uploaded to object storage, not through the API. Max size is 10 GiB.
+- `POST /videos/:publicId/parts` re-signs part URLs. `POST /videos/:publicId/complete` finalizes the multipart upload and enqueues processing (202). `POST /videos/:publicId/abort` deletes a draft (204).
+- The worker consumes the BullMQ queue `video-processing`, job `process-video`, payload `{ videoId }`, 3 attempts, exponential backoff. It stores duration, ffprobe metadata, and a JPEG thumbnail, then sets status `ready`. The last failure sets status `error`.
+- `POST /videos/:publicId/retry` re-enqueues a video in `error`.
+- `GET /videos/:publicId` returns the owner view. `GET /videos/:publicId/playback` and `GET /videos/:publicId/download` return presigned GET URLs when status is `ready`. Storage answers HTTP Range; the API does not proxy the bytes.
+- `public_id` is 11 characters, unique, and is the URL id. Another channel's id responds `404 VIDEO_NOT_FOUND`.
+- Bucket `streamtube`. Keys `channels/{channelId}/videos/{videoId}/original.{ext}` and `.../thumbnail.jpg`.
+- Start the worker with `docker compose exec` only after `npm install`. The Compose `worker` service runs `npm run start:worker`.
 
 ## Code Conventions
 
